@@ -1,0 +1,37 @@
+# Print Imposer (Android)
+
+An offline-first Kotlin + Jetpack Compose Android app for PDF and image print imposition—converting source PDFs or image sets into print-ready PDFs for **posters**, **single-signature and multi-signature booklets**, **half-page / N-up sheets**, and **folded zines**.
+
+Inspired by and porting the multi-signature booklet imposition logic from [PDF-Signature-Imposer](https://github.com/creuzerm/PDF-Signature-Imposer) into a native mobile studio with live sheet blueprints, rendered PDF previews, direct Android `PrintManager` printing, SAF export, and Share sheet integration.
+
+---
+
+## Features
+
+- **Open PDFs, Images, or Built-In Samples:** Pick PDFs or multiple images (`PNG`/`JPG`/`WebP`), open directly via Android **Open With** or **Share** sheet, or generate a 16-page numbered booklet, 8-page mini-zine, or poster alignment test PDF inside the app.
+- **Poster Mode:** Tile a page or image across an `R × C` grid or exact `Scale %` (`100%–600%`) with configurable glue/tape overlap, printer margins, outer crop marks, overlap seam guides, and `R·C` tile labels.
+- **Booklet & Multi-Signature Mode:**
+  - Single-booklet and sequential multi-signature imposition (`4–40` pages per signature, auto-selecting the fewest-blanks option in `16–32`),
+  - Automatic inside-cover blank flyleaves,
+  - Progressive spine creep compensation (`0–5 mm`),
+  - Short-edge or long-edge duplex flip, Left-to-Right or Right-to-Left binding direction,
+  - Output as **2-Up Printer Spreads** or **Shuffled Single Pages** (for external booklet drivers).
+- **Half-Page & N-Up Mode:** 2-Up (`Half-Page`), 4-Up, 6-Up, 9-Up, or custom grids (`1–6 × 1–6`) with **Sequential**, **Repeat Same Page**, and **Cut & Stack** ordering plus dashed cut lines.
+- **Zine & Card Mode:** 8-Page Mini-Zine (single-sided landscape with fold creases & center cut slit), 4-Up Quarto Signature (head-to-head duplex), and French-Fold Cards.
+- **Live Blueprint & PDF Preview + Direct Print:** Inspect the interactive **Blueprint** diagram or **Rendered PDF** preview page-by-page, then **Print** via Android `PrintManager`, **Save** via Storage Access Framework, or **Share** the output PDF.
+
+## Documentation
+
+- [Product Requirements Document (PRD)](PRD.md)
+- [Backlog & Future Enhancements](TODO.md)
+- [Developer Setup & Build Guide](docs/DEVELOPER_SETUP.md)
+
+## Privacy & Unaffiliated Utility Notice
+
+- **100% Offline:** This app declares **no `INTERNET` permission**. All PDF parsing, imposition, rendering, and sample generation run locally on your device.
+- **Unaffiliated Open-Source Project:** Print Imposer is an independent open-source utility (MIT License) unaffiliated with any printer manufacturer or operating system vendor.
+
+## Security & Sideloading Notes
+
+- **Untrusted APK Warning:** Only install APKs you built yourself from source or downloaded from official repository releases you trust. Never sideload modified APKs from third-party mirrors.
+- **Android Sideloading / 2027+ Developer Verification:** Installing via `adb install` or uncertified AOSP ROMs remains unrestricted. On Google-certified Android devices enforcing developer verification for sideloaded APKs, unverified open-source builds can be enabled via Google's **Advanced Flow** (*Settings → Developer Options → Allow apps from unverified developers*).

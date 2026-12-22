@@ -1,0 +1,220 @@
+package com.creuzerm.printimposer.pdf
+
+import android.content.ContentResolver
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.provider.OpenableColumns
+import androidx.exifinterface.media.ExifInterface
+import com.creuzerm.printimposer.imposition.PageDim
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
+import com.tom_roush.pdfbox.pdmodel.PDDocument
+import java.io.File
+import java.io.FileOutputStream
+import java.util.UUID
+
+sealed class SourceDocument {
+    abstract val displayName: String
+    abstract val fileStem: String
+    abstract val pages: List<PageDim>
+
+    data class PdfSource(
+        val file: File,
+        override val displayName: String,
+        override val fileStem: String,
+        override val pages: List<PageDim>,
+    ) : SourceDocument()
+
+    data class ImageSetSource(
+        val imageFiles: List<File>,
+        override val displayName: String,
+        override val fileStem: String,
+        override val pages: List<PageDim>,
+    ) : SourceDocument()
+}
+
+object SourceDocumentLoader {
+
+    fun init(context: Context) {
+        PDFBoxResourceLoader.init(context.applicationContext)
+    }
+
+    fun loadFromUris(context: Context, uris: List<Uri>): SourceDocument {
+        require(uris.isNotEmpty()) { "No files selected." }
+        init(context)
+
+        val resolver = context.contentResolver
+        val inputsDir = File(context.cacheDir, "inputs").apply { mkdirs() }
+        val firstUri = uris.first()
+        val firstMime = resolver.getType(firstUri).orEmpty().lowercase()
+        val firstName = queryDisplayName(resolver, firstUri) ?: "document"
+
+        val isPdf = firstMime.contains("pdf") || firstName.lowercase().endsWith(".pdf")
+        return if (isPdf && uris.size == 1) {
+            val stagedPdf = copyUriToCache(resolver, firstUri, inputsDir, "pdf", firstName)
+            loadPdfFile(stagedPdf, firstName)
+        } else {
+            val imageFiles = uris.mapIndexed { idx, uri ->
+                val name = queryDisplayName(resolver, uri) ?: "image_${idx + 1}.jpg"
+                val ext = name.substringAfterLast('.', "jpg")
+                copyUriToCache(resolver, uri, inputsDir, ext, name)
+            }
+            loadImageFiles(imageFiles, firstName)
+        }
+    }
+
+    fun loadFromStagedFiles(files: List<File>): SourceDocument {
+        require(files.isNotEmpty()) { "No staged files found." }
+        val first = files.first()
+        return if (files.size == 1 && first.extension.equals("pdf", ignoreCase = true)) {
+            loadPdfFile(first, first.name)
+        } else {
+            loadImageFiles(files, first.name)
+        }
+    }
+
+    fun loadPdfFile(file: File, displayName: String = file.name): SourceDocument.PdfSource {
+        val pages = mutableListOf<PageDim>()
+        PDDocument.load(file).use { doc ->
+            val count = doc.numberOfPages
+            for (i in 0 until count) {
+                val page = doc.getPage(i)
+                val box = page.cropBox ?: page.mediaBox
+                val rot = ((page.rotation % 360) + 360) % 360
+                val w = if (rot == 90 || rot == 270) box.height else box.width
+                val h = if (rot == 90 || rot == 270) box.width else box.height
+                pages += PageDim(w.coerceAtLeast(1f), h.coerceAtLeast(1f))
+            }
+        }
+        val stem = sanitizeStem(displayName.substringBeforeLast('.', displayName))
+        return SourceDocument.PdfSource(
+            file = file,
+            displayName = displayName,
+            fileStem = stem,
+            pages = pages,
+        )
+    }
+
+    fun loadImageFiles(
+        files: List<File>,
+        primaryName: String = files.first().name,
+    ): SourceDocument.ImageSetSource {
+        val pages = files.map { imageFile ->
+            val (wPx, hPx) = readVisualImageDimensions(imageFile)
+            // Normalize pixels to points (72 DPI baseline, preserving exact aspect ratio)
+            PageDim(wPx.toFloat().coerceAtLeast(1f), hPx.toFloat().coerceAtLeast(1f))
+        }
+        val label = if (files.size == 1) primaryName else "${files.size} images ($primaryName…)"
+        val stem = sanitizeStem(
+            if (files.size == 1) primaryName.substringBeforeLast('.', primaryName)
+            else "images_${files.size}pp"
+        )
+        return SourceDocument.ImageSetSource(
+            imageFiles = files,
+            displayName = label,
+            fileStem = stem,
+            pages = pages,
+        )
+    }
+
+    fun readVisualImageDimensions(file: File): Pair<Int, Int> {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        var w = bounds.outWidth
+        var h = bounds.outHeight
+        if (w <= 0 || h <= 0) {
+            w = 612
+            h = 792
+        }
+        val orientation = runCatching {
+            ExifInterface(file.absolutePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+        return when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90,
+            ExifInterface.ORIENTATION_ROTATE_270,
+            ExifInterface.ORIENTATION_TRANSPOSE,
+            ExifInterface.ORIENTATION_TRANSVERSE -> h to w
+            else -> w to h
+        }
+    }
+
+    fun decodeBitmapWithExif(file: File, maxDimensionPx: Int = 2400): Bitmap {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        var sampleSize = 1
+        val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+        while (maxSide / sampleSize > maxDimensionPx) {
+            sampleSize *= 2
+        }
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val raw = BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+            ?: error("Could not decode image: ${file.name}")
+
+        val orientation = runCatching {
+            ExifInterface(file.absolutePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+        val matrix = android.graphics.Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.postRotate(90f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.postRotate(180f)
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.postRotate(270f)
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.postScale(-1f, 1f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> matrix.postScale(1f, -1f)
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.postRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.postRotate(270f)
+                matrix.postScale(-1f, 1f)
+            }
+            else -> return raw
+        }
+
+        val oriented = Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, matrix, true)
+        if (oriented !== raw) raw.recycle()
+        return oriented
+    }
+
+    fun copyUriToCache(
+        resolver: ContentResolver,
+        uri: Uri,
+        dir: File,
+        fallbackExt: String,
+        originalName: String?,
+    ): File {
+        dir.mkdirs()
+        val ext = originalName?.substringAfterLast('.', "")
+            ?.takeIf { it.isNotBlank() && it.length <= 6 }
+            ?: fallbackExt
+        val outFile = File(dir, "src_${UUID.randomUUID()}.$ext")
+        resolver.openInputStream(uri)?.use { input ->
+            FileOutputStream(outFile).use { output ->
+                input.copyTo(output)
+            }
+        } ?: error("Unable to open selected document.")
+        return outFile
+    }
+
+    fun queryDisplayName(resolver: ContentResolver, uri: Uri): String? {
+        return runCatching {
+            resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }
+        }.getOrNull()
+    }
+
+    private fun sanitizeStem(raw: String): String {
+        val cleaned = raw.replace(Regex("[^A-Za-z0-9_-]+"), "_").trim('_')
+        return cleaned.ifBlank { "document" }.take(40)
+    }
+}
