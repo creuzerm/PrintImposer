@@ -2,7 +2,7 @@
 
 Items intentionally deferred outside the v1 core scope:
 
-- [ ] **Signed Release CI & Obtainium Distribution:** Add `.github/workflows/release.yml` with PII-free release signing secrets, `SHA256SUMS.txt`, SLSA build provenance (`actions/attest-build-provenance`), and an importable Obtainium JSON profile.
+- [x] **Signed Release CI & Obtainium Distribution:** Added `.github/workflows/release.yml` with PII-free release signing secrets, `SHA256SUMS.txt`, SLSA build provenance (`actions/attest-build-provenance`), and an importable Obtainium JSON profile in `README.md`.
 - [ ] **Instrumented Compose UI Tests:** Add Android 14 emulator Compose UI tests (`connectedDebugAndroidTest`) covering sample loading, tab switching, Blueprint/PDF toggle, and SAF export triggers.
 - [ ] **Custom Page Ranges & Reordering:** Allow filtering specific page ranges (e.g., `1-4, 7, 10-20`), inserting blank spacer pages, or reversing page order before imposition.
 - [ ] **Custom Paper Sizes:** Allow entering arbitrary width/height in mm or inches beyond the built-in paper presets (`Letter`, `Legal`, `Tabloid`, `A4`, `A3`, `A5`, `Half Letter`).

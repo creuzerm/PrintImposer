@@ -20,6 +20,32 @@ Inspired by and porting the multi-signature booklet imposition logic from [PDF-S
 - **Zine & Card Mode:** 8-Page Mini-Zine (single-sided landscape with fold creases & center cut slit), 4-Up Quarto Signature (head-to-head duplex), and French-Fold Cards.
 - **Live Blueprint & PDF Preview + Direct Print:** Inspect the interactive **Blueprint** diagram or **Rendered PDF** preview page-by-page, then **Print** via Android `PrintManager`, **Save** via Storage Access Framework, or **Share** the output PDF.
 
+## Install with Obtainium
+
+1. In [Obtainium](https://obtainium.impersonr.dev/), tap **Add App** and enter:
+   - **App Source URL:** `https://github.com/creuzerm/PrintImposer`
+   - **APK Filter RegEx:** `.*-release\.apk$`
+2. Or import this JSON config directly into Obtainium (**Import/Export → Obtainium Import**):
+
+```json
+{
+  "id": "com.creuzerm.printimposer",
+  "url": "https://github.com/creuzerm/PrintImposer",
+  "author": "creuzerm",
+  "name": "Print Imposer",
+  "additionalSettings": "{\"apkFilterRegEx\":\".*-release\\\\.apk$\"}"
+}
+```
+
+### Verifying Downloaded Releases
+
+Every GitHub Release attaches `SHA256SUMS.txt`, a `.sha256` file, and a GitHub SLSA build provenance attestation:
+
+```bash
+sha256sum -c SHA256SUMS.txt
+gh attestation verify PrintImposer-v1.0.0-release.apk --owner creuzerm
+```
+
 ## Documentation
 
 - [Product Requirements Document (PRD)](PRD.md)

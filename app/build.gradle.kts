@@ -4,6 +4,23 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+val releaseVersionName = (project.findProperty("versionName") as String?)
+    ?.takeIf { it.isNotBlank() }
+    ?: "1.0.0"
+val releaseVersionCode = (project.findProperty("versionCode") as String?)
+    ?.toIntOrNull()
+    ?: 10000
+
+val signingKeystorePath = System.getenv("SIGNING_KEYSTORE_PATH")
+val signingKeystorePassword = System.getenv("SIGNING_KEYSTORE_PASSWORD")
+val signingKeyAlias = System.getenv("SIGNING_KEY_ALIAS")
+val signingKeyPassword = System.getenv("SIGNING_KEY_PASSWORD")
+val hasReleaseSigning = !signingKeystorePath.isNullOrBlank() &&
+    file(signingKeystorePath).exists() &&
+    !signingKeystorePassword.isNullOrBlank() &&
+    !signingKeyAlias.isNullOrBlank() &&
+    !signingKeyPassword.isNullOrBlank()
+
 android {
     namespace = "com.creuzerm.printimposer"
     compileSdk = 34
@@ -13,10 +30,21 @@ android {
         applicationId = "com.creuzerm.printimposer"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = releaseVersionCode
+        versionName = releaseVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(signingKeystorePath!!)
+                storePassword = signingKeystorePassword
+                keyAlias = signingKeyAlias
+                keyPassword = signingKeyPassword
+            }
+        }
     }
 
     buildTypes {
@@ -25,6 +53,9 @@ android {
             versionNameSuffix = "-debug"
         }
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
