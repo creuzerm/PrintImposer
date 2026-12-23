@@ -51,6 +51,7 @@ gh attestation verify PrintImposer-v1.0.0-release.apk --owner creuzerm
 - [Product Requirements Document (PRD)](PRD.md)
 - [Backlog & Future Enhancements](TODO.md)
 - [Developer Setup & Build Guide](docs/DEVELOPER_SETUP.md)
+- [Agent & contributor rules](AGENTS.md)
 
 ## Privacy & Unaffiliated Utility Notice
 
@@ -59,5 +60,6 @@ gh attestation verify PrintImposer-v1.0.0-release.apk --owner creuzerm
 
 ## Security & Sideloading Notes
 
+- **Files from other apps:** Open with and Share accept only `content://` links served by another app. `file://` links, links to Print Imposer's own storage, and staged file paths outside its share folder are refused, so another app cannot use Print Imposer to read its private files.
 - **Untrusted APK Warning:** Only install APKs you built yourself from source or downloaded from official repository releases you trust. Never sideload modified APKs from third-party mirrors.
 - **Android Sideloading / 2027+ Developer Verification:** Installing via `adb install` or uncertified AOSP ROMs remains unrestricted. On Google-certified Android devices enforcing developer verification for sideloaded APKs, unverified open-source builds can be enabled via Google's **Advanced Flow** (*Settings → Developer Options → Allow apps from unverified developers*).

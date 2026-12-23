@@ -13,6 +13,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.core.content.FileProvider
 import com.creuzerm.printimposer.print.PdfPrintAdapter
+import com.creuzerm.printimposer.security.IncomingFilePolicy
 import com.creuzerm.printimposer.ui.MainViewModel
 import com.creuzerm.printimposer.ui.PrintImposerApp
 import java.io.File
@@ -105,7 +106,11 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_VIEW -> {
                 val uri = intent.data
                 if (uri != null) {
-                    viewModel.openUris(listOf(uri))
+                    if (IncomingFilePolicy.isAllowedExternalUri(this, uri)) {
+                        viewModel.openUris(listOf(uri))
+                    } else {
+                        viewModel.reportRefusedFile()
+                    }
                 }
                 intent.action = null
             }

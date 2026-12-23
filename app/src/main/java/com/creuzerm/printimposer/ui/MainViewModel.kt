@@ -23,6 +23,8 @@ import com.creuzerm.printimposer.pdf.PdfPreviewRenderer
 import com.creuzerm.printimposer.pdf.SamplePdfGenerator
 import com.creuzerm.printimposer.pdf.SourceDocument
 import com.creuzerm.printimposer.pdf.SourceDocumentLoader
+import com.creuzerm.printimposer.security.IncomingFilePolicy
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -30,7 +32,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 enum class PreviewPaneMode {
     BLUEPRINT,
@@ -182,8 +183,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun openStagedFiles(paths: List<String>) {
-        val files = paths.map { File(it) }.filter { it.exists() }
-        if (files.isEmpty()) return
+        // MainActivity is exported, so these paths may come from any app. Only files that
+        // ShareReceiverActivity staged in the share cache folder are opened.
+        val files = IncomingFilePolicy.filterStagedPaths(getApplication<Application>().cacheDir, paths)
+        if (files.isEmpty()) {
+            if (paths.isNotEmpty()) reportRefusedFile()
+            return
+        }
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true, busyMessage = "Loading shared document…", errorMessage = null) }
             val result = withContext(Dispatchers.IO) {
@@ -203,6 +209,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     )
                 }
             }
+        }
+    }
+
+    /** Another app handed over a file Print Imposer must not open. */
+    fun reportRefusedFile() {
+        _uiState.update {
+            it.copy(
+                isBusy = false,
+                busyMessage = null,
+                errorMessage = "That file could not be opened. Share it from your Files or Photos app instead.",
+            )
         }
     }
 

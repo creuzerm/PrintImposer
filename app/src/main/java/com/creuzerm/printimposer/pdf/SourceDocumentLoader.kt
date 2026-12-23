@@ -8,6 +8,7 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.exifinterface.media.ExifInterface
 import com.creuzerm.printimposer.imposition.PageDim
+import com.creuzerm.printimposer.security.IncomingFilePolicy
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import java.io.File
@@ -57,7 +58,7 @@ object SourceDocumentLoader {
         } else {
             val imageFiles = uris.mapIndexed { idx, uri ->
                 val name = queryDisplayName(resolver, uri) ?: "image_${idx + 1}.jpg"
-                val ext = name.substringAfterLast('.', "jpg")
+                val ext = IncomingFilePolicy.safeExtension(name, "jpg")
                 copyUriToCache(resolver, uri, inputsDir, ext, name)
             }
             loadImageFiles(imageFiles, firstName)
@@ -193,9 +194,7 @@ object SourceDocumentLoader {
         originalName: String?,
     ): File {
         dir.mkdirs()
-        val ext = originalName?.substringAfterLast('.', "")
-            ?.takeIf { it.isNotBlank() && it.length <= 6 }
-            ?: fallbackExt
+        val ext = IncomingFilePolicy.safeExtension(originalName, fallbackExt)
         val outFile = File(dir, "src_${UUID.randomUUID()}.$ext")
         resolver.openInputStream(uri)?.use { input ->
             FileOutputStream(outFile).use { output ->

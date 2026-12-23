@@ -6,7 +6,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import com.creuzerm.printimposer.pdf.SourceDocumentLoader
-import java.io.File
+import com.creuzerm.printimposer.security.IncomingFilePolicy
 import java.util.concurrent.Executors
 
 /**
@@ -28,7 +28,8 @@ class ShareReceiverActivity : Activity() {
             finish()
             return
         }
-        val uris = extractUris(incoming)
+        // Only content:// links served by other apps; see IncomingFilePolicy.
+        val uris = extractUris(incoming).filter { IncomingFilePolicy.isAllowedExternalUri(this, it) }
         incoming.action = null
         if (uris.isEmpty()) {
             finish()
@@ -36,7 +37,7 @@ class ShareReceiverActivity : Activity() {
         }
 
         ioExecutor.execute {
-            val sharedDir = File(cacheDir, "shared").apply { mkdirs() }
+            val sharedDir = IncomingFilePolicy.sharedStagingDir(cacheDir).apply { mkdirs() }
             val stagedPaths = ArrayList<String>(uris.size)
             for ((idx, uri) in uris.withIndex()) {
                 runCatching {
