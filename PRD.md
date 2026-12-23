@@ -32,7 +32,7 @@ Standard mobile PDF viewers and OS print dialogs handle simple 1-up printing and
 ### FR-1: Source Document Ingestion & Sample Generation
 - **FR-1.1 PDF Ingestion:** Load single or multi-page PDFs (`application/pdf`), reading `CropBox` (falling back to `MediaBox`) and normalizing `/Rotate` (`90°`/`270°`) into visual page dimensions.
 - **FR-1.2 Image Ingestion:** Load single or multiple images (`image/*`) via picker or Share sheet, inspecting visual dimensions via `inJustDecodeBounds` + `ExifInterface` orientation without altering original aspect ratios.
-- **FR-1.3 Headless Share Target:** Receive `ACTION_SEND` and `ACTION_SEND_MULTIPLE` through a dedicated translucent `ShareReceiverActivity` (`singleInstance`, `excludeFromRecents`, `noHistory`, `taskAffinity=""`) that stages `content://` streams off the main thread before forwarding to `MainActivity` (`singleTask`).
+- **FR-1.3 Headless Share Target:** Receive `ACTION_SEND` and `ACTION_SEND_MULTIPLE` through a dedicated translucent `ShareReceiverActivity` (`singleInstance`, `excludeFromRecents`, `noHistory`, `taskAffinity=""`) that stages `content://` streams off the main thread before forwarding to `MainActivity` (`singleTask`). Only `content://` links served by other apps are accepted (no `file://`, no own `FileProvider` links), and `MainActivity` opens only staged files inside the share cache folder (`IncomingFilePolicy`).
 - **FR-1.4 Built-In Test Samples:** Generate crisp on-device vector sample PDFs (16-page numbered booklet, 8-page numbered zine, and 4-quadrant poster alignment graphic) so every mode can be tested immediately without external files.
 
 ### FR-2: Poster Mode (Multi-Page Tiling)
