@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.widget.Toast
 import com.creuzerm.printimposer.pdf.SourceDocumentLoader
 import com.creuzerm.printimposer.security.IncomingFilePolicy
 import java.util.concurrent.Executors
@@ -39,6 +40,7 @@ class ShareReceiverActivity : Activity() {
         ioExecutor.execute {
             val sharedDir = IncomingFilePolicy.sharedStagingDir(cacheDir).apply { mkdirs() }
             val stagedPaths = ArrayList<String>(uris.size)
+            var firstFailure: String? = null
             for ((idx, uri) in uris.withIndex()) {
                 runCatching {
                     val mime = contentResolver.getType(uri).orEmpty().lowercase()
@@ -47,10 +49,14 @@ class ShareReceiverActivity : Activity() {
                     val fallbackExt = if (mime.contains("pdf")) "pdf" else "jpg"
                     val file = SourceDocumentLoader.copyUriToCache(contentResolver, uri, sharedDir, fallbackExt, name)
                     stagedPaths += file.absolutePath
+                }.onFailure { err ->
+                    if (firstFailure == null) firstFailure = err.message ?: "That file could not be opened."
                 }
             }
 
             runOnUiThread {
+                // Say why a shared file didn't open, instead of closing without a word.
+                firstFailure?.let { Toast.makeText(applicationContext, it, Toast.LENGTH_LONG).show() }
                 if (stagedPaths.isNotEmpty()) {
                     val launchIntent = Intent(this, MainActivity::class.java).apply {
                         action = ACTION_OPEN_STAGED

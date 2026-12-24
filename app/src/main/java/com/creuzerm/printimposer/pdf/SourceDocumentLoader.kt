@@ -64,12 +64,19 @@ object SourceDocumentLoader {
             val stagedPdf = copyUriToCache(resolver, firstUri, inputsDir, "pdf", firstName)
             loadPdfFile(stagedPdf, firstName)
         } else {
-            val imageFiles = uris.mapIndexed { idx, uri ->
-                val name = queryDisplayName(resolver, uri) ?: "image_${idx + 1}.jpg"
-                val ext = IncomingFilePolicy.safeExtension(name, "jpg")
-                copyUriToCache(resolver, uri, inputsDir, ext, name)
+            val imageFiles = ArrayList<File>(uris.size)
+            try {
+                uris.forEachIndexed { idx, uri ->
+                    val name = queryDisplayName(resolver, uri) ?: "image_${idx + 1}.jpg"
+                    val ext = IncomingFilePolicy.safeExtension(name, "jpg")
+                    imageFiles += copyUriToCache(resolver, uri, inputsDir, ext, name)
+                }
+                loadImageFiles(imageFiles, firstName)
+            } catch (e: Exception) {
+                // A failed batch leaves nothing behind in the cache.
+                imageFiles.forEach { it.delete() }
+                throw e
             }
-            loadImageFiles(imageFiles, firstName)
         }
     }
 
