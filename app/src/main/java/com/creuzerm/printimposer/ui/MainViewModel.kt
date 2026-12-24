@@ -170,6 +170,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             result.onSuccess { doc ->
                 applyLoadedDocument(doc)
+                // loadFromUris left its copies pinned; the document on screen now keeps them.
+                SourceDocumentLoader.unpin(SourceDocumentLoader.filesOf(doc))
             }.onFailure { err ->
                 _uiState.update {
                     it.copy(
@@ -190,17 +192,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (paths.isNotEmpty()) reportRefusedFile()
             return
         }
+        // Pinned until the document is on screen, so another load finishing first can't prune them.
+        SourceDocumentLoader.pin(files)
         viewModelScope.launch {
             _uiState.update { it.copy(isBusy = true, busyMessage = "Loading shared document…", errorMessage = null) }
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    SourceDocumentLoader.init(getApplication())
-                    SourceDocumentLoader.loadFromStagedFiles(files)
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        SourceDocumentLoader.init(getApplication())
+                        SourceDocumentLoader.loadFromStagedFiles(files)
+                    }
                 }
+            } catch (e: Throwable) {
+                SourceDocumentLoader.unpin(files)
+                throw e
             }
             result.onSuccess { doc ->
                 applyLoadedDocument(doc)
-            }.onFailure { err ->
+            }
+            SourceDocumentLoader.unpin(files)
+            result.onFailure { err ->
                 _uiState.update {
                     it.copy(
                         isBusy = false,

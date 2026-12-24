@@ -60,20 +60,28 @@ object SourceDocumentLoader {
         val firstName = queryDisplayName(resolver, firstUri) ?: "document"
 
         val isPdf = firstMime.contains("pdf") || firstName.lowercase().endsWith(".pdf")
+        // The copies stay pinned until the caller has put the document on screen (see
+        // filesOf + unpin), so a document loading at the same time can't prune them.
         return if (isPdf && uris.size == 1) {
-            val stagedPdf = copyUriToCache(resolver, firstUri, inputsDir, "pdf", firstName)
-            loadPdfFile(stagedPdf, firstName)
+            val stagedPdf = copyUriToCache(resolver, firstUri, inputsDir, "pdf", firstName, keepPinned = true)
+            try {
+                loadPdfFile(stagedPdf, firstName)
+            } catch (e: Exception) {
+                unpin(listOf(stagedPdf))
+                throw e
+            }
         } else {
             val imageFiles = ArrayList<File>(uris.size)
             try {
                 uris.forEachIndexed { idx, uri ->
                     val name = queryDisplayName(resolver, uri) ?: "image_${idx + 1}.jpg"
                     val ext = IncomingFilePolicy.safeExtension(name, "jpg")
-                    imageFiles += copyUriToCache(resolver, uri, inputsDir, ext, name)
+                    imageFiles += copyUriToCache(resolver, uri, inputsDir, ext, name, keepPinned = true)
                 }
                 loadImageFiles(imageFiles, firstName)
             } catch (e: Exception) {
                 // A failed batch leaves nothing behind in the cache.
+                unpin(imageFiles)
                 imageFiles.forEach { it.delete() }
                 throw e
             }
@@ -201,12 +209,17 @@ object SourceDocumentLoader {
         return oriented
     }
 
+    /**
+     * Copies [uri] into [dir]. The copy is pinned while it is written; with [keepPinned] it
+     * stays pinned afterwards too, and the caller must [unpin] it once the load is done.
+     */
     fun copyUriToCache(
         resolver: ContentResolver,
         uri: Uri,
         dir: File,
         fallbackExt: String,
         originalName: String?,
+        keepPinned: Boolean = false,
     ): File {
         dir.mkdirs()
         val ext = IncomingFilePolicy.safeExtension(originalName, fallbackExt)
@@ -220,9 +233,11 @@ object SourceDocumentLoader {
                     copyBounded(input, output, MAX_COPY_BYTES)
                 }
             } ?: error("Unable to open selected document.")
-        } finally {
+        } catch (e: Throwable) {
             unpin(pinned)
+            throw e
         }
+        if (!keepPinned || !complete) unpin(pinned)
         if (!complete) {
             outFile.delete()
             error("That file is too big to open (over ${MAX_COPY_BYTES / (1024 * 1024)} MB).")
