@@ -235,9 +235,27 @@ object SourceDocumentLoader {
         is SourceDocument.ImageSetSource -> doc.imageFiles
     }
 
+    // Files that a render still reads, counted so overlapping renders of one document work.
+    private val pinnedFiles = mutableMapOf<String, Int>()
+
+    /** Marks [files] as in use so [pruneInputCache] leaves them alone until [unpin]. */
+    fun pin(files: Collection<File>) = synchronized(pinnedFiles) {
+        files.mapNotNull { runCatching { it.canonicalPath }.getOrNull() }
+            .forEach { pinnedFiles[it] = (pinnedFiles[it] ?: 0) + 1 }
+    }
+
+    /** Releases files marked by [pin]. */
+    fun unpin(files: Collection<File>) = synchronized(pinnedFiles) {
+        files.mapNotNull { runCatching { it.canonicalPath }.getOrNull() }.forEach { path ->
+            val left = (pinnedFiles[path] ?: 0) - 1
+            if (left > 0) pinnedFiles[path] = left else pinnedFiles.remove(path)
+        }
+    }
+
     /**
-     * Deletes earlier copies in the input cache folders, keeping the files in [keep]. Call it
-     * once a new document has loaded, so the one on screen never loses its file.
+     * Deletes earlier copies in the input cache folders, keeping the files in [keep] and any
+     * file a render still has pinned. Call it once a new document has loaded, so the one on
+     * screen never loses its file.
      */
     fun pruneInputCache(
         cacheDir: File,
@@ -245,7 +263,8 @@ object SourceDocumentLoader {
         nowMs: Long = System.currentTimeMillis(),
         minAgeMs: Long = 60_000L,
     ): Int {
-        val kept = keep.mapNotNull { runCatching { it.canonicalPath }.getOrNull() }.toSet()
+        val kept = keep.mapNotNull { runCatching { it.canonicalPath }.getOrNull() }.toSet() +
+            synchronized(pinnedFiles) { pinnedFiles.keys.toSet() }
         var deleted = 0
         for (name in INPUT_CACHE_DIRS) {
             File(cacheDir, name).listFiles()?.forEach { file ->

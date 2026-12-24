@@ -55,4 +55,28 @@ class InputCacheTest {
         assertTrue(stillCopying.exists())
         assertTrue("exports are handled elsewhere", export.exists())
     }
+
+    @Test
+    fun pruning_leavesFilesThatARenderStillReads() {
+        val cache = temp.newFolder("cache")
+        val now = 10_000_000L
+        val rendering = File(cache, "inputs/img_page1.jpg").apply {
+            parentFile!!.mkdirs()
+            writeText("x")
+            setLastModified(now - 3_600_000)
+        }
+        val open = File(cache, "inputs/src_open.pdf").apply { writeText("x"); setLastModified(now - 3_600_000) }
+
+        SourceDocumentLoader.pin(listOf(rendering))
+        try {
+            SourceDocumentLoader.pruneInputCache(cache, keep = listOf(open), nowMs = now)
+            assertTrue("a render in progress keeps its files", rendering.exists())
+        } finally {
+            SourceDocumentLoader.unpin(listOf(rendering))
+        }
+
+        SourceDocumentLoader.pruneInputCache(cache, keep = listOf(open), nowMs = now)
+        assertFalse("once the render ends the file can go", rendering.exists())
+        assertTrue(open.exists())
+    }
 }
