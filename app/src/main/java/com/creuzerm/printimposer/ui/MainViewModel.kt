@@ -260,19 +260,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val state = _uiState.value
         val source = state.sourceDocument ?: return
         val plan = state.plan ?: return
+        // Pin the source files now, before any other document can load and prune them.
+        val sourceFiles = SourceDocumentLoader.filesOf(source)
+        SourceDocumentLoader.pin(sourceFiles)
         viewModelScope.launch {
             _uiState.update {
                 it.copy(isBusy = true, busyMessage = "Generating print-ready PDF…", errorMessage = null)
             }
-            val result = withContext(Dispatchers.IO) {
-                runCatching {
-                    val outFile = PdfImpositionRenderer.render(getApplication(), source, plan)
-                    val previewBmp = PdfPreviewRenderer.renderPage(
-                        outFile,
-                        state.previewSheetIndex.coerceIn(0, (plan.sheets.size - 1).coerceAtLeast(0)),
-                    )
-                    outFile to previewBmp
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    runCatching {
+                        val outFile = PdfImpositionRenderer.render(getApplication(), source, plan)
+                        val previewBmp = PdfPreviewRenderer.renderPage(
+                            outFile,
+                            state.previewSheetIndex.coerceIn(0, (plan.sheets.size - 1).coerceAtLeast(0)),
+                        )
+                        outFile to previewBmp
+                    }
                 }
+            } finally {
+                SourceDocumentLoader.unpin(sourceFiles)
             }
             result.onSuccess { (file, bmp) ->
                 _uiState.update { current ->
@@ -341,6 +348,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 statusMessage = "Loaded ${doc.displayName} (${doc.pages.size} page${if (doc.pages.size == 1) "" else "s"})",
             )
             recomputePlan(next, markStale = false)
+        }
+        // Copies of earlier documents are no longer needed once this one is on screen.
+        val cacheDir = getApplication<Application>().cacheDir
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { SourceDocumentLoader.pruneInputCache(cacheDir, SourceDocumentLoader.filesOf(doc)) }
         }
     }
 
