@@ -79,4 +79,26 @@ class InputCacheTest {
         assertFalse("once the render ends the file can go", rendering.exists())
         assertTrue(open.exists())
     }
+
+    @Test
+    fun pinning_isCounted_soOneFinishedUserDoesNotFreeAFileAnotherStillNeeds() {
+        val cache = temp.newFolder("cache")
+        val now = 10_000_000L
+        val shared = File(cache, "inputs/img_shared.jpg").apply {
+            parentFile!!.mkdirs()
+            writeText("x")
+            setLastModified(now - 3_600_000)
+        }
+
+        // A load and a render both hold the same file.
+        SourceDocumentLoader.pin(listOf(shared))
+        SourceDocumentLoader.pin(listOf(shared))
+        SourceDocumentLoader.unpin(listOf(shared))
+        SourceDocumentLoader.pruneInputCache(cache, keep = emptyList(), nowMs = now)
+        assertTrue("still pinned by the other user", shared.exists())
+
+        SourceDocumentLoader.unpin(listOf(shared))
+        SourceDocumentLoader.pruneInputCache(cache, keep = emptyList(), nowMs = now)
+        assertFalse(shared.exists())
+    }
 }
