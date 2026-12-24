@@ -342,6 +342,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             )
             recomputePlan(next, markStale = false)
         }
+        // Copies of earlier documents are no longer needed once this one is on screen.
+        val cacheDir = getApplication<Application>().cacheDir
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { SourceDocumentLoader.pruneInputCache(cacheDir, SourceDocumentLoader.filesOf(doc)) }
+        }
     }
 
     private fun recomputePlan(state: PrintImposerUiState, markStale: Boolean): PrintImposerUiState {
