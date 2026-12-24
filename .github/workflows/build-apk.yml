@@ -35,6 +35,9 @@ jobs:
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v6
+        with:
+          # Open source caching only; the default 'enhanced' provider comes under Gradle's Terms of Use.
+          cache-provider: basic
 
       - name: Grant gradlew execute permission
         run: chmod +x gradlew
