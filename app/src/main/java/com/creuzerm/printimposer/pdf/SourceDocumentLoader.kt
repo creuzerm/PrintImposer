@@ -211,11 +211,18 @@ object SourceDocumentLoader {
         dir.mkdirs()
         val ext = IncomingFilePolicy.safeExtension(originalName, fallbackExt)
         val outFile = File(dir, "src_${UUID.randomUUID()}.$ext")
-        val complete = resolver.openInputStream(uri)?.use { input ->
-            FileOutputStream(outFile).use { output ->
-                copyBounded(input, output, MAX_COPY_BYTES)
-            }
-        } ?: error("Unable to open selected document.")
+        // Pinned while copying, so a slow source can't have its half-written copy pruned.
+        val pinned = listOf(outFile)
+        pin(pinned)
+        val complete = try {
+            resolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(outFile).use { output ->
+                    copyBounded(input, output, MAX_COPY_BYTES)
+                }
+            } ?: error("Unable to open selected document.")
+        } finally {
+            unpin(pinned)
+        }
         if (!complete) {
             outFile.delete()
             error("That file is too big to open (over ${MAX_COPY_BYTES / (1024 * 1024)} MB).")
