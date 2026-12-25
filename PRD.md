@@ -82,7 +82,7 @@ Standard mobile PDF viewers and OS print dialogs handle simple 1-up printing and
 - **100% Offline & Zero Telemetry:** The app declares **no `INTERNET` permission**; all PDF parsing, imposition, rendering, and sample generation run locally on-device.
 - **Pure-Kotlin Domain Isolation:** `com.creuzerm.printimposer.imposition` contains zero Android framework imports, enabling fast deterministic JVM unit testing of all geometry and imposition math.
 - **Zero PII & Vendor Neutrality:** All source, documentation, help text, and sample assets remain free of personal details, local filesystem paths, and third-party brand names.
-- **Toolchain Compatibility:** Builds on JDK 17/18 and Android SDK 34 (`compileSdk = 34`, `minSdk = 26`, `targetSdk = 34`, AGP `8.5.2`, Kotlin `2.0.21`).
+- **Toolchain Compatibility:** Builds on JDK 17 or newer and Android SDK 37.2 (`compileSdk` 37.2, `minSdk = 26`, `targetSdk = 34`, AGP `9.4.1`, Kotlin `2.5.0`).
 
 ---
 

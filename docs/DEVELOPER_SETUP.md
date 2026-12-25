@@ -2,9 +2,9 @@
 
 ## Prerequisites
 
-- **JDK:** OpenJDK 17 or 18
-- **Android SDK:** API 34 (`platforms;android-34`, `build-tools;34.0.0`, `platform-tools`)
-- **Gradle:** Uses the included Gradle 8.7 wrapper (`./gradlew` / `.\gradlew.bat`)
+- **JDK:** OpenJDK 17 or newer
+- **Android SDK:** API 37.2 (`platforms;android-37.2`, `build-tools;36.0.0`, `platform-tools`)
+- **Gradle:** Uses the included Gradle 9.8.1 wrapper (`./gradlew` / `.\gradlew.bat`)
 
 ## Configure Local SDK Path
 
